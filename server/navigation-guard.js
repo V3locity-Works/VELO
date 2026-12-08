@@ -40,7 +40,8 @@ function createGuardScript(prefix) {
   const presets = ${JSON.stringify(CLOAK_PRESETS)};
   const inWorkspaceFrame = typeof window !== "undefined" && Boolean(window.parent) && window.parent !== window;
 
-  function getCookie(name) {
+function getCookie(name) {
+    if (typeof document.cookie !== "string") return null;
     const match = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
     return match ? decodeURIComponent(match[1]) : null;
   }
