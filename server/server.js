@@ -531,7 +531,7 @@ app.get("/_velo/app", (req, res) => {
       environmentMode,
       authMode,
     }));
-
+  });
   app.get("/_velo/stats", (req, res) => {
     const adStats = getAdblockStats();
     res.json({
