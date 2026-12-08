@@ -27,6 +27,7 @@ cookieLib.serialize = function safeCookieSerialize(name, val, options) {
 const { getAdblockStats, handleAdblockRequest } = require("./adblock");
 const { getCodespacesProxyHost } = require("./codespaces-host");
 const { createNavigationGuard } = require("./navigation-guard");
+const { renderWorkspacePage } = require("./workspace");
 const {
   isAllowedTarget,
   isAuthorized,
@@ -355,10 +356,23 @@ const proxyConfig = {
     },
   ],
   responseMiddleware: [
-    createNavigationGuard("/proxy/"),
-    (data) => {
-      data.headers["referrer-policy"] = "same-origin";
-    },
+      createNavigationGuard("/proxy/"),
+      (data) => {
+        data.headers["referrer-policy"] = "same-origin";
+        delete data.headers["x-frame-options"];
+        for (const cspHeader of ["content-security-policy", "content-security-policy-report-only"]) {
+          const csp = data.headers[cspHeader];
+          if (typeof csp === "string") {
+            const cleaned = csp.replace(/frame-ancestors[^;]*(;|$)/gi, "").trim();
+            if (cleaned) {
+              data.headers[cspHeader] = cleaned;
+            } else {
+              delete data.headers[cspHeader];
+            }
+          }
+        }
+      },
+    ],
   ],
 };
 
@@ -485,7 +499,67 @@ app.get("/_velo/launch", (req, res) => {
   res.append("Set-Cookie", `proxy_cloak=${encodeURIComponent(cloakValue)}; Path=/; SameSite=Lax`);
   res.redirect(302, `${proxyConfig.prefix}${destination}`);
 });
+app.get("/_velo/app", (req, res) => {
+    if (req.query.adblock === "0" || req.query.adblock === "1") {
+      res.append("Set-Cookie", `proxy_adblock=${req.query.adblock}; Path=/; SameSite=Lax`);
+    }
+    if (typeof req.query.cloak === "string") {
+      res.append("Set-Cookie", `proxy_cloak=${encodeURIComponent(req.query.cloak)}; Path=/; SameSite=Lax`);
+    }
 
+    const adblockEnabled = req.query.adblock
+      ? req.query.adblock !== "0"
+      : getCookie(req, "proxy_adblock") !== "0";
+    const cloakPreset = typeof req.query.cloak === "string"
+      ? req.query.cloak
+      : (getCookie(req, "proxy_cloak") || "");
+
+    const environmentMode = proxyConfig.host ? "GitHub Codespaces" : "Managed / Custom Host";
+    const authMode = usesBasicAuth() ? "HTTP Basic Auth" : "Codespaces Private Port";
+    const proxyOrigin = proxyConfig.host
+      ? `https://${proxyConfig.host}`
+      : `${req.protocol}://${req.get("host")}`;
+
+    res.status(200).type("html").send(renderWorkspacePage({
+      proxyOrigin,
+      launcherUrl,
+      adblockEnabled,
+      cloakPreset,
+      blockedCount: getAdblockStats().blockedCount,
+      environmentMode,
+      authMode,
+    }));
+  });
+
+  app.get("/_velo/stats", (req, res) => {
+    res.json({
+      adblockEnabled: getCookie(req, "proxy_adblock") !== "0",
+      cloak: getCookie(req, "proxy_cloak") || "",
+      blockedCount: getAdblockStats().blockedCount,
+    });
+  });
+
+  app.post("/_velo/clear-data", (req, res) => {
+    const rawCookies = req.headers?.cookie || "";
+    for (const part of rawCookies.split(";")) {
+      const eq = part.indexOf("=");
+      if (eq <= 0) continue;
+      const name = part.slice(0, eq).trim();
+      if (!name || name.startsWith(".Tunnels.Relay.") || name.startsWith("tunnel_")) {
+        continue;
+      }
+      res.append("Set-Cookie", `${name}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`);
+    }
+
+    const host = proxyConfig.host || req.get("host") || "";
+    if (!host.endsWith(".app.github.dev")) {
+      res.set("Clear-Site-Data", '"cookies", "storage"');
+    } else {
+      res.set("Clear-Site-Data", '"storage"');
+    }
+
+    res.json({ cleared: true });
+  });
 app.get("/", (req, res) => {
   if (req.originalUrl !== "/" && tryRecoverEscapedNavigation(req, res)) {
     return;
@@ -505,7 +579,8 @@ app.get("/", (req, res) => {
 });
 
 app.use(proxyConfig.prefix, (req, res, next) => {
-  if (req.method === "GET" && req.get("sec-fetch-dest") === "document") {
+  const dest = req.get("sec-fetch-dest");
+    if (req.method === "GET" && (dest === "document" || dest === "iframe")) {
     const origin = getProxyOriginFromPath(req.originalUrl);
     if (origin) {
       const origWriteHead = res.writeHead.bind(res);
