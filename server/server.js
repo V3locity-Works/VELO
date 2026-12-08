@@ -24,7 +24,7 @@ cookieLib.serialize = function safeCookieSerialize(name, val, options) {
   }
 };
 
-const { getAdblockStats, handleAdblockRequest } = require("./adblock");
+const { getAdblockStats, handleAdblockRequest, initAdblockBlocklist } = require("./adblock");
 const { getCodespacesProxyHost } = require("./codespaces-host");
 const { createNavigationGuard } = require("./navigation-guard");
 const { renderWorkspacePage } = require("./workspace");
@@ -519,22 +519,27 @@ app.get("/_velo/app", (req, res) => {
       ? `https://${proxyConfig.host}`
       : `${req.protocol}://${req.get("host")}`;
 
+    const adStats = getAdblockStats();
     res.status(200).type("html").send(renderWorkspacePage({
       proxyOrigin,
       launcherUrl,
       adblockEnabled,
       cloakPreset,
-      blockedCount: getAdblockStats().blockedCount,
+      blockedCount: adStats.blockedCount,
+      domainCount: adStats.domainCount,
+      blocklistSource: adStats.blocklistSource,
       environmentMode,
       authMode,
     }));
-  });
 
   app.get("/_velo/stats", (req, res) => {
+    const adStats = getAdblockStats();
     res.json({
       adblockEnabled: getCookie(req, "proxy_adblock") !== "0",
       cloak: getCookie(req, "proxy_cloak") || "",
-      blockedCount: getAdblockStats().blockedCount,
+      blockedCount: adStats.blockedCount,
+      domainCount: adStats.domainCount,
+      blocklistSource: adStats.blocklistSource,
     });
   });
 
