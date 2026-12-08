@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10131c">
-  <meta name="description" content="Browse websites through your private web proxy.">
+  <meta name="description" content="Launch VELO's multi-tab private web proxy.">
   <title>VELO | Private web proxy</title>
   <style>
     :root {
@@ -26,11 +26,11 @@
     }
 
     main {
-      width: min(100%, 620px);
-      padding: clamp(28px, 7vw, 56px);
+      width: min(100%, 580px);
+      padding: clamp(28px, 7vw, 52px);
       border: 1px solid #ffffff1a;
       border-radius: 24px;
-      background: #171b28eF;
+      background: #171b28ef;
       box-shadow: 0 24px 80px #0006;
     }
 
@@ -43,12 +43,11 @@
       text-transform: uppercase;
     }
 
-    h1 { margin: 0; font-size: clamp(2rem, 8vw, 3.2rem); letter-spacing: -0.05em; }
-    .intro { margin: 14px 0 30px; color: #b7bfd3; line-height: 1.6; }
-    .proxy-setting { display: grid; gap: 8px; margin-bottom: 14px; }
+    h1 { margin: 0; font-size: clamp(2rem, 8vw, 3rem); letter-spacing: -0.05em; }
+    .intro { margin: 14px 0 28px; color: #b7bfd3; line-height: 1.6; }
+    .proxy-setting { display: grid; gap: 10px; }
     .proxy-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
     .proxy-setting label { color: #c6cce0; font-size: 0.9rem; font-weight: 600; }
-    .proxy-setting input { width: 100%; }
 
     .status-wrap { display: inline-flex; align-items: center; gap: 6px; }
     .status-badge {
@@ -87,135 +86,12 @@
       color: #c6cce0;
       font-size: 0.85rem;
       font-weight: 700;
+      cursor: pointer;
     }
     .status-refresh:hover { border-color: #8299ff; background: #202638; color: #fff; }
     .status-refresh[hidden] { display: none; }
 
-    .toggle-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 12px;
-      padding: 12px 14px;
-      border: 1px solid #39425a;
-      border-radius: 12px;
-      background: #0e111a;
-      cursor: pointer;
-    }
-    .toggle-row:hover { border-color: #556387; }
-    .toggle-text { display: grid; gap: 2px; }
-    .toggle-title { font-size: 0.9rem; font-weight: 600; color: #f5f7ff; }
-    .toggle-sub { font-size: 0.78rem; color: #8992a8; }
-    .switch {
-      position: relative;
-      display: inline-flex;
-      width: 44px;
-      height: 24px;
-      flex: 0 0 44px;
-    }
-    .switch input {
-      position: absolute;
-      inset: 0;
-      margin: 0;
-      opacity: 0;
-      cursor: pointer;
-    }
-    .slider {
-      width: 100%;
-      height: 100%;
-      border-radius: 999px;
-      background: #2b3246;
-      border: 1px solid #39425a;
-      transition: background 0.18s ease, border-color 0.18s ease;
-    }
-    .slider::after {
-      content: "";
-      position: absolute;
-      top: 3px;
-      left: 3px;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: #c6cce0;
-      transition: transform 0.18s ease, background 0.18s ease;
-    }
-    .switch input:checked + .slider {
-      background: #8299ff;
-      border-color: #8299ff;
-    }
-    .switch input:checked + .slider::after {
-      transform: translateX(20px);
-      background: #10131c;
-    }
-    .switch input:focus-visible + .slider {
-      outline: 3px solid #fff;
-      outline-offset: 2px;
-    }
-
-    .cloak-options {
-      margin: -4px 0 14px;
-      padding: 10px 14px;
-      border: 1px solid #283044;
-      border-radius: 12px;
-      background: #121624;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .cloak-options[hidden] { display: none; }
-    .cloak-label { font-size: 0.82rem; color: #b7bfd3; font-weight: 500; }
-    .cloak-select {
-      background: #0e111a;
-      border: 1px solid #39425a;
-      border-radius: 8px;
-      color: #f5f7ff;
-      padding: 6px 10px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      outline: none;
-      cursor: pointer;
-    }
-    .cloak-select:focus { border-color: #8299ff; }
-
     form { display: flex; gap: 10px; }
-    .quick-links { margin-top: 26px; }
-    .quick-links h2 { margin: 0 0 12px; color: #c6cce0; font-size: 0.95rem; }
-    .preset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    .preset {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-height: 64px;
-      padding: 12px 14px;
-      border: 1px solid #39425a;
-      border-radius: 12px;
-      background: #0e111a;
-      color: #f5f7ff;
-      text-align: left;
-    }
-    .preset:hover { border-color: #8299ff; background: #202638; }
-    .preset-icon {
-      display: grid;
-      width: 32px;
-      height: 32px;
-      flex: 0 0 32px;
-      place-items: center;
-      border-radius: 8px;
-      background: #232a3d;
-      font-size: 0.9rem;
-      font-weight: 800;
-    }
-    .preset-icon.claude { background: #3a2b20; color: #ffc98f; }
-    .preset-icon.amazon { color: #ffbd69; }
-    .preset-icon.wikipedia { color: #d7dbea; }
-    .preset-icon.ebay { display: flex; gap: 0; background: transparent; font-size: 1.1rem; letter-spacing: -0.08em; }
-    .preset-icon.ebay span:nth-child(1) { color: #e53238; }
-    .preset-icon.ebay span:nth-child(2) { color: #0064d2; }
-    .preset-icon.ebay span:nth-child(3) { color: #f5af02; }
-    .preset-icon.ebay span:nth-child(4) { color: #86b817; }
-    .preset span { font-weight: 600; }
 
     input {
       min-width: 0;
@@ -228,11 +104,10 @@
       color: inherit;
       font: inherit;
     }
-
     input:focus { border-color: #91a7ff; box-shadow: 0 0 0 3px #7891ff2e; }
 
-    button {
-      padding: 0 20px;
+    button[type="submit"] {
+      padding: 0 22px;
       border: 0;
       border-radius: 12px;
       background: #8299ff;
@@ -240,28 +115,26 @@
       font: inherit;
       font-weight: 700;
       cursor: pointer;
+      white-space: nowrap;
     }
-
-    button:hover { background: #a4b4ff; }
+    button[type="submit"]:hover { background: #a4b4ff; }
     button:focus-visible, .status-badge:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
     #message { min-height: 1.5em; margin: 12px 2px 0; color: #ffb7b7; font-size: 0.9rem; }
-    .hint { margin: 22px 0 0; color: #8992a8; font-size: 0.86rem; }
+    .hint { margin: 18px 0 0; color: #8992a8; font-size: 0.86rem; line-height: 1.55; }
 
     @media (max-width: 480px) {
       form { flex-direction: column; }
-      button { min-height: 50px; }
-      .status-refresh { min-height: 26px; }
-      .preset { min-height: 58px; padding: 10px; }
-      .preset-icon { width: 28px; height: 28px; flex-basis: 28px; }
+      button[type="submit"] { min-height: 50px; }
     }
   </style>
 </head>
 <body>
   <main>
     <p class="eyebrow">VELO</p>
-    <h1>Where to?</h1>
-    <p class="intro">Enter a website address to browse it through your private proxy, or type anything else to search with DuckDuckGo.</p>
-    <div class="proxy-setting">
+    <h1>Private browser</h1>
+    <p class="intro">Connect your proxy server to launch VELO's multi-tab browser. Ad blocking, Tab Disguise, and data controls live inside the top-right <strong>&#8942;</strong> menu once launched.</p>
+    <form id="launch-form" class="proxy-setting">
       <div class="proxy-header">
         <label for="proxy-origin">Your proxy server</label>
         <div class="status-wrap">
@@ -272,76 +145,17 @@
           <button id="status-refresh" class="status-refresh" type="button" title="Recheck server status" aria-label="Recheck server status" hidden>&#x21bb;</button>
         </div>
       </div>
-      <input id="proxy-origin" type="url" placeholder="https://proxy.example.com" autocomplete="url" required>
-    </div>
-
-    <label class="toggle-row" for="adblock-toggle">
-      <span class="toggle-text">
-        <span class="toggle-title">Ad &amp; tracker blocker</span>
-        <span class="toggle-sub">Blocks common ad networks and analytics scripts</span>
-      </span>
-      <span class="switch">
-        <input id="adblock-toggle" type="checkbox" role="switch" checked>
-        <span class="slider" aria-hidden="true"></span>
-      </span>
-    </label>
-
-    <label class="toggle-row" for="cloak-toggle">
-      <span class="toggle-text">
-        <span class="toggle-title">Tab disguise (Cloak mode)</span>
-        <span class="toggle-sub">Masks tab title and icon from Chrome OS history</span>
-      </span>
-      <span class="switch">
-        <input id="cloak-toggle" type="checkbox" role="switch">
-        <span class="slider" aria-hidden="true"></span>
-      </span>
-    </label>
-
-    <div id="cloak-options" class="cloak-options" hidden>
-      <span class="cloak-label">Disguise tab as:</span>
-      <select id="cloak-select" class="cloak-select" aria-label="Tab disguise preset">
-        <option value="classroom" selected>Google Classroom</option>
-        <option value="drive">Google Drive</option>
-        <option value="canvas">Canvas</option>
-      </select>
-    </div>
-
-    <form id="launcher" role="search">
-      <input id="query" name="q" type="text" placeholder="A website or a search…" aria-label="Website or search terms" autocomplete="off" autofocus>
-      <button type="submit">Go</button>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <input id="proxy-origin" type="url" placeholder="https://proxy.example.com" autocomplete="url" required autofocus>
+        <button type="submit">Launch Proxy</button>
+      </div>
     </form>
     <p id="message" role="status" aria-live="polite"></p>
-    <section class="quick-links" aria-labelledby="quick-links-heading">
-      <h2 id="quick-links-heading">Quick links</h2>
-      <div class="preset-grid">
-        <button class="preset" type="button" data-destination="https://claude.ai/">
-          <span class="preset-icon claude" aria-hidden="true">C</span>
-          <span>Claude</span>
-        </button>
-        <button class="preset" type="button" data-destination="https://www.amazon.com/">
-          <span class="preset-icon amazon" aria-hidden="true">a</span>
-          <span>Amazon</span>
-        </button>
-        <button class="preset" type="button" data-destination="https://www.ebay.com/">
-          <span class="preset-icon ebay" aria-hidden="true"><span>e</span><span>b</span><span>a</span><span>y</span></span>
-          <span>eBay</span>
-        </button>
-        <button class="preset" type="button" data-destination="https://www.wikipedia.org/">
-          <span class="preset-icon wikipedia" aria-hidden="true">W</span>
-          <span>Wikipedia</span>
-        </button>
-      </div>
-    </section>
-    <p class="hint">The proxy server fetches the page, so sites see its IP address. Use only a server you control and trust.</p>
+    <p class="hint">The proxy server fetches websites on your behalf, so sites see its IP address. Use only a server you control and trust.</p>
   </main>
   <script>
-    const form = document.querySelector("#launcher");
-    const input = document.querySelector("#query");
+    const form = document.querySelector("#launch-form");
     const proxyInput = document.querySelector("#proxy-origin");
-    const adblockToggle = document.querySelector("#adblock-toggle");
-    const cloakToggle = document.querySelector("#cloak-toggle");
-    const cloakOptions = document.querySelector("#cloak-options");
-    const cloakSelect = document.querySelector("#cloak-select");
     const message = document.querySelector("#message");
     const statusBadge = document.querySelector("#status-badge");
     const statusText = document.querySelector("#status-text");
@@ -351,23 +165,22 @@
     let healthTimer = null;
 
     proxyInput.value = localStorage.getItem("proxyOrigin") ?? "";
-    adblockToggle.checked = (localStorage.getItem("proxyAdblock") ?? "1") !== "0";
-    cloakToggle.checked = localStorage.getItem("proxyCloakEnabled") === "1";
-    cloakSelect.value = localStorage.getItem("proxyCloakPreset") ?? "classroom";
-    cloakOptions.hidden = !cloakToggle.checked;
 
-    adblockToggle.addEventListener("change", () => {
-      localStorage.setItem("proxyAdblock", adblockToggle.checked ? "1" : "0");
-    });
-
-    cloakToggle.addEventListener("change", () => {
-      cloakOptions.hidden = !cloakToggle.checked;
-      localStorage.setItem("proxyCloakEnabled", cloakToggle.checked ? "1" : "0");
-    });
-
-    cloakSelect.addEventListener("change", () => {
-      localStorage.setItem("proxyCloakPreset", cloakSelect.value);
-    });
+    function getProxyOrigin(value) {
+      try {
+        const url = new URL(value.trim());
+        const isLocalDevelopment = url.hostname === "localhost" && url.protocol === "http:";
+        if ((!isLocalDevelopment && url.protocol !== "https:")
+          || url.username
+          || url.password
+          || url.pathname !== "/"
+          || url.search
+          || url.hash) return null;
+        return url.origin;
+      } catch {
+        return null;
+      }
+    }
 
     function setStatus(state, text, linkHref = null) {
       if (!state) {
@@ -422,18 +235,12 @@
 
         if (response.ok) {
           const body = (await response.text()).trim().toLowerCase();
-          if (body === "ok") {
-            setStatus("online", "Online");
-          } else {
-            setStatus("offline", "Unexpected response");
-          }
+          setStatus(body === "ok" ? "online" : "offline", body === "ok" ? "Online" : "Unexpected response");
         } else {
           setStatus("offline", `Offline (${response.status})`);
         }
-      } catch (error) {
-        if (controller.signal.aborted && controller.signal.reason === "superseded") {
-          return;
-        }
+      } catch {
+        if (controller.signal.aborted && controller.signal.reason === "superseded") return;
         if (controller.signal.aborted) {
           setStatus("offline", "Timed out");
           return;
@@ -447,9 +254,7 @@
         }
       } finally {
         clearTimeout(timeoutId);
-        if (healthController === controller) {
-          healthController = null;
-        }
+        if (healthController === controller) healthController = null;
       }
     }
 
@@ -458,68 +263,7 @@
       healthTimer = setTimeout(checkHealth, delayMs);
     }
 
-    function openThroughProxy(value) {
-      const proxyOrigin = getProxyOrigin(proxyInput.value);
-      if (!proxyOrigin) {
-        message.textContent = "Enter your proxy server's HTTPS address first.";
-        proxyInput.focus();
-        return;
-      }
-
-      const destination = getDestination(value);
-      if (!destination) {
-        message.textContent = "That link isn't a valid website address.";
-        return;
-      }
-
-      message.textContent = "";
-      localStorage.setItem("proxyOrigin", proxyOrigin);
-      const adblockParam = adblockToggle.checked ? "1" : "0";
-      const cloakParam = cloakToggle.checked ? encodeURIComponent(cloakSelect.value) : "";
-      window.location.assign(
-        `${proxyOrigin}/_velo/launch?adblock=${adblockParam}&cloak=${cloakParam}&url=${encodeURIComponent(destination)}`,
-      );
-    }
-
-    function getDestination(value) {
-      try {
-        if (/^https?:\/\//i.test(value)) {
-          const url = new URL(value);
-          if (url.username || url.password) return null;
-          return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
-        }
-
-        if (/^[a-z][a-z\d+.-]*:/i.test(value) || /\s/.test(value)) return null;
-
-        const url = new URL(`https://${value}`);
-        if (url.username || url.password) return null;
-        const isAddress = url.hostname === "localhost"
-          || url.hostname.includes(".")
-          || /^\[?[\da-f:.]+\]?$/i.test(url.hostname);
-        return isAddress ? url.href : null;
-      } catch {
-        return null;
-      }
-    }
-
-    function getProxyOrigin(value) {
-      try {
-        const url = new URL(value.trim());
-        const isLocalDevelopment = url.hostname === "localhost" && url.protocol === "http:";
-        if ((!isLocalDevelopment && url.protocol !== "https:")
-          || url.username
-          || url.password
-          || url.pathname !== "/"
-          || url.search
-          || url.hash) return null;
-        return url.origin;
-      } catch {
-        return null;
-      }
-    }
-
     proxyInput.addEventListener("input", () => scheduleHealthCheck(450));
-
     proxyInput.addEventListener("change", () => {
       const proxyOrigin = getProxyOrigin(proxyInput.value);
       if (proxyOrigin) {
@@ -533,17 +277,8 @@
 
     statusRefresh.addEventListener("click", checkHealth);
 
-    document.querySelectorAll(".preset").forEach((preset) => {
-      preset.addEventListener("click", () => {
-        openThroughProxy(preset.dataset.destination);
-      });
-    });
-
     form.addEventListener("submit", (event) => {
       event.preventDefault();
-      const value = input.value.trim();
-      message.textContent = "";
-
       const proxyOrigin = getProxyOrigin(proxyInput.value);
       if (!proxyOrigin) {
         message.textContent = "Enter your proxy server's HTTPS address first.";
@@ -551,15 +286,9 @@
         return;
       }
 
-      if (!value) {
-        message.textContent = "Enter a website address or search terms.";
-        input.focus();
-        return;
-      }
-
-      const destination = getDestination(value)
-          ?? `https://duckduckgo.com/?q=${encodeURIComponent(value)}`;
-      openThroughProxy(destination);
+      message.textContent = "";
+      localStorage.setItem("proxyOrigin", proxyOrigin);
+      window.location.assign(`${proxyOrigin}/_velo/app`);
     });
 
     checkHealth();
