@@ -1,9 +1,9 @@
 "use strict";
 
-const PETER_LOWE_URL =
-  "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=0&mimetype=plaintext";
+const PETER_LOWE_LIST_URL =
+  "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=nohtml&showintro=0&mimetype=plaintext";
 
-const BUILTIN_DOMAINS = [
+const BUILTIN_BLOCKED_DOMAINS = new Set([
   // Google & DoubleClick Ads / Analytics
   "doubleclick.net",
   "googlesyndication.com",
@@ -94,9 +94,12 @@ const BUILTIN_DOMAINS = [
   "px.ads.linkedin.com",
   "ads.yahoo.com",
   "advertising.com",
-];
+]);
 
-const BLOCKED_DOMAINS = new Set(BUILTIN_DOMAINS);
+let blockedDomains = new Set(BUILTIN_BLOCKED_DOMAINS);
+let blocklistSource = "Built-in list";
+let lastUpdatedAt = null;
+let refreshTimer = null;
 
 // 1x1 transparent GIF so blocked ad images don't show broken-image icons
 const TRANSPARENT_GIF = Buffer.from(
@@ -104,36 +107,35 @@ const TRANSPARENT_GIF = Buffer.from(
   "base64",
 );
 
-const DOMAIN_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
-
 let blockedCount = 0;
-let listSource = "built-in";
-let lastUpdated = null;
 
 function parseBlocklistText(text) {
-  if (typeof text !== "string" || !text) {
-    return [];
+  const domains = [];
+  if (typeof text !== "string") {
+    return domains;
   }
 
-  const domains = [];
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.split("#", 1)[0].trim().toLowerCase();
     if (!line) continue;
 
     const parts = line.split(/\s+/);
-    const candidate = parts.length >= 2 && (parts[0] === "127.0.0.1" || parts[0] === "0.0.0.0")
+    const candidate = parts.length >= 2 && /^(127\.0\.0\.1|0\.0\.0\.0|::1)$/.test(parts[0])
       ? parts[1]
-      : parts[0];
+      : parts.length === 1
+        ? parts[0]
+        : "";
 
     if (
-      candidate === "localhost" ||
-      candidate === "localhost.localdomain" ||
-      !DOMAIN_RE.test(candidate)
+      candidate &&
+      candidate !== "localhost" &&
+      candidate.includes(".") &&
+      /^[a-z0-9.-]+$/.test(candidate) &&
+      !candidate.startsWith(".") &&
+      !candidate.endsWith(".")
     ) {
-      continue;
+      domains.push(candidate);
     }
-
-    domains.push(candidate);
   }
 
   return domains;
@@ -141,53 +143,58 @@ function parseBlocklistText(text) {
 
 async function refreshBlocklist({
   fetchImpl = globalThis.fetch,
-  url = PETER_LOWE_URL,
-  timeoutMs = 8000,
+  url = PETER_LOWE_LIST_URL,
+  minDomains = 0,
 } = {}) {
   if (typeof fetchImpl !== "function") {
-    return { updated: false, domainCount: BLOCKED_DOMAINS.size, listSource, error: "fetch unavailable" };
+    return { ok: false, count: blockedDomains.size, source: blocklistSource };
   }
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort("timeout"), timeoutMs);
 
   try {
-    const response = await fetchImpl(url, {
-      method: "GET",
-      signal: controller.signal,
+    const res = await fetchImpl(url, {
+      signal: AbortSignal.timeout(8000),
+      headers: { "user-agent": "VELO-Proxy/1.2" },
     });
-    if (!response || !response.ok) {
-      throw new Error(`HTTP ${response ? response.status : "unknown"}`);
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
     }
 
-    const body = await response.text();
-    const parsed = parseBlocklistText(body);
-    if (parsed.length === 0) {
-      throw new Error("Empty blocklist response");
+    const text = await res.text();
+    const parsed = parseBlocklistText(text);
+    if (parsed.length < minDomains) {
+      throw new Error(`Unexpectedly small blocklist (${parsed.length} domains)`);
     }
 
-    for (const domain of parsed) {
-      BLOCKED_DOMAINS.add(domain);
-    }
-    listSource = "peter-lowe";
-    lastUpdated = new Date().toISOString();
-
-    return {
-      updated: true,
-      domainCount: BLOCKED_DOMAINS.size,
-      listSource,
-      lastUpdated,
-    };
+    blockedDomains = new Set([...BUILTIN_BLOCKED_DOMAINS, ...parsed]);
+    blocklistSource = "Peter Lowe + built-in";
+    lastUpdatedAt = new Date().toISOString();
+    return { ok: true, count: blockedDomains.size, source: blocklistSource };
   } catch (error) {
     return {
-      updated: false,
-      domainCount: BLOCKED_DOMAINS.size,
-      listSource,
+      ok: false,
+      count: blockedDomains.size,
+      source: blocklistSource,
       error: error instanceof Error ? error.message : String(error),
     };
-  } finally {
-    clearTimeout(timer);
   }
+}
+
+function initAdblockBlocklist() {
+  if (!refreshTimer) {
+    refreshTimer = setInterval(() => {
+      refreshBlocklist({ minDomains: 100 });
+    }, 24 * 60 * 60 * 1000);
+    refreshTimer.unref();
+  }
+
+  return refreshBlocklist({ minDomains: 100 }).then((result) => {
+    if (result.ok) {
+      console.log(`Adblocker loaded ${result.count} domains (${result.source})`);
+    } else {
+      console.warn(`Adblocker using fallback list (${result.count} domains): ${result.error || "unavailable"}`);
+    }
+    return result;
+  });
 }
 
 function isBlockedAdUrl(rawUrl) {
@@ -201,7 +208,7 @@ function isBlockedAdUrl(rawUrl) {
   const parts = parsed.hostname.toLowerCase().split(".");
   for (let i = 0; i < parts.length - 1; i += 1) {
     const candidate = parts.slice(i).join(".");
-    if (BLOCKED_DOMAINS.has(candidate)) {
+    if (blockedDomains.has(candidate)) {
       return true;
     }
   }
@@ -241,15 +248,16 @@ function handleAdblockRequest(data) {
 function getAdblockStats() {
   return {
     blockedCount,
-    domainCount: BLOCKED_DOMAINS.size,
-    listSource,
-    lastUpdated,
+    domainCount: blockedDomains.size,
+    blocklistSource,
+    lastUpdatedAt,
   };
 }
 
 module.exports = {
   getAdblockStats,
   handleAdblockRequest,
+  initAdblockBlocklist,
   isBlockedAdUrl,
   parseBlocklistText,
   refreshBlocklist,
