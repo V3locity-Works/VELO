@@ -1,6 +1,9 @@
 "use strict";
 
-const BLOCKED_DOMAINS = new Set([
+const PETER_LOWE_URL =
+  "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=0&mimetype=plaintext";
+
+const BUILTIN_DOMAINS = [
   // Google & DoubleClick Ads / Analytics
   "doubleclick.net",
   "googlesyndication.com",
@@ -91,7 +94,9 @@ const BLOCKED_DOMAINS = new Set([
   "px.ads.linkedin.com",
   "ads.yahoo.com",
   "advertising.com",
-]);
+];
+
+const BLOCKED_DOMAINS = new Set(BUILTIN_DOMAINS);
 
 // 1x1 transparent GIF so blocked ad images don't show broken-image icons
 const TRANSPARENT_GIF = Buffer.from(
@@ -99,7 +104,91 @@ const TRANSPARENT_GIF = Buffer.from(
   "base64",
 );
 
+const DOMAIN_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
+
 let blockedCount = 0;
+let listSource = "built-in";
+let lastUpdated = null;
+
+function parseBlocklistText(text) {
+  if (typeof text !== "string" || !text) {
+    return [];
+  }
+
+  const domains = [];
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.split("#", 1)[0].trim().toLowerCase();
+    if (!line) continue;
+
+    const parts = line.split(/\s+/);
+    const candidate = parts.length >= 2 && (parts[0] === "127.0.0.1" || parts[0] === "0.0.0.0")
+      ? parts[1]
+      : parts[0];
+
+    if (
+      candidate === "localhost" ||
+      candidate === "localhost.localdomain" ||
+      !DOMAIN_RE.test(candidate)
+    ) {
+      continue;
+    }
+
+    domains.push(candidate);
+  }
+
+  return domains;
+}
+
+async function refreshBlocklist({
+  fetchImpl = globalThis.fetch,
+  url = PETER_LOWE_URL,
+  timeoutMs = 8000,
+} = {}) {
+  if (typeof fetchImpl !== "function") {
+    return { updated: false, domainCount: BLOCKED_DOMAINS.size, listSource, error: "fetch unavailable" };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort("timeout"), timeoutMs);
+
+  try {
+    const response = await fetchImpl(url, {
+      method: "GET",
+      signal: controller.signal,
+    });
+    if (!response || !response.ok) {
+      throw new Error(`HTTP ${response ? response.status : "unknown"}`);
+    }
+
+    const body = await response.text();
+    const parsed = parseBlocklistText(body);
+    if (parsed.length === 0) {
+      throw new Error("Empty blocklist response");
+    }
+
+    for (const domain of parsed) {
+      BLOCKED_DOMAINS.add(domain);
+    }
+    listSource = "peter-lowe";
+    lastUpdated = new Date().toISOString();
+
+    return {
+      updated: true,
+      domainCount: BLOCKED_DOMAINS.size,
+      listSource,
+      lastUpdated,
+    };
+  } catch (error) {
+    return {
+      updated: false,
+      domainCount: BLOCKED_DOMAINS.size,
+      listSource,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 function isBlockedAdUrl(rawUrl) {
   let parsed;
@@ -150,11 +239,18 @@ function handleAdblockRequest(data) {
 }
 
 function getAdblockStats() {
-  return { blockedCount };
+  return {
+    blockedCount,
+    domainCount: BLOCKED_DOMAINS.size,
+    listSource,
+    lastUpdated,
+  };
 }
 
 module.exports = {
   getAdblockStats,
   handleAdblockRequest,
   isBlockedAdUrl,
+  parseBlocklistText,
+  refreshBlocklist,
 };
