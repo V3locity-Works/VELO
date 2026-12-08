@@ -8,6 +8,8 @@ function renderWorkspacePage({
   adblockEnabled,
   cloakPreset,
   blockedCount,
+  domainCount = 0,
+  blocklistSource = "Built-in list",
   environmentMode,
   authMode,
 }) {
@@ -17,6 +19,8 @@ function renderWorkspacePage({
     adblockEnabled,
     cloakPreset,
     blockedCount,
+    domainCount,
+    blocklistSource,
     environmentMode,
     authMode,
     presets: CLOAK_PRESETS,
@@ -63,11 +67,25 @@ function renderWorkspacePage({
     }
 
     .topbar {
+      position: relative;
       flex: 0 0 auto;
       background: #131723;
       border-bottom: 1px solid #ffffff16;
       user-select: none;
       z-index: 20;
+    }
+
+    .loading-bar {
+      position: absolute;
+      left: 0;
+      bottom: -1px;
+      height: 2.5px;
+      width: 0%;
+      opacity: 0;
+      background: linear-gradient(90deg, #8299ff, #9cf2be);
+      box-shadow: 0 0 10px #8299ff88;
+      pointer-events: none;
+      transition: width 0.22s ease, opacity 0.2s ease;
     }
 
     .tab-row {
@@ -286,7 +304,7 @@ function renderWorkspacePage({
     }
 
     .card {
-      width: min(100%, 640px);
+      width: min(100%, 660px);
       padding: clamp(24px, 5vw, 44px);
       border: 1px solid #ffffff1a;
       border-radius: 24px;
@@ -505,7 +523,7 @@ function renderWorkspacePage({
     .status-pill[data-state="offline"] .status-dot { background: var(--danger); }
     .status-pill[data-state="checking"] .status-dot { background: var(--accent); }
 
-    .news-list { display: grid; gap: 12px; }
+    .news-list, .history-list { display: grid; gap: 10px; }
     .news-item {
       padding: 16px;
       border: 1px solid var(--border);
@@ -530,6 +548,83 @@ function renderWorkspacePage({
     .news-item h3 { margin: 0; font-size: 1rem; }
     .news-item p { margin: 6px 0 0; color: #b7bfd3; font-size: 0.88rem; line-height: 1.55; }
 
+    .history-toolbar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .history-list {
+      max-height: 420px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .history-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-2);
+    }
+    .history-row:hover { border-color: #556387; }
+    .history-open {
+      min-width: 0;
+      flex: 1;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      display: grid;
+      gap: 2px;
+    }
+    .history-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .history-url {
+      font-size: 0.78rem;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .history-time {
+      flex: 0 0 auto;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .history-del {
+      display: grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      flex: 0 0 26px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    .history-del:hover { background: #ffffff14; color: var(--text); border-color: var(--border); }
+    .empty-note {
+      padding: 24px;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
     .msg-error { min-height: 1.3em; margin: 10px 2px 0; color: #ffb7b7; font-size: 0.88rem; }
 
     .toast {
@@ -550,7 +645,7 @@ function renderWorkspacePage({
     .toast[hidden] { display: none; }
 
     @media (max-width: 560px) {
-      .search-form { flex-direction: column; }
+      .search-form, .history-toolbar { flex-direction: column; }
       .preset-grid, .stats-grid { grid-template-columns: 1fr; }
       .tab { min-width: 90px; }
     }
@@ -560,7 +655,7 @@ function renderWorkspacePage({
   <header class="topbar">
     <div class="tab-row">
       <div id="tab-list" class="tab-list" role="tablist" aria-label="Open pages"></div>
-      <button id="new-tab-btn" class="new-tab-btn" type="button" title="New tab" aria-label="New tab">+</button>
+      <button id="new-tab-btn" class="new-tab-btn" type="button" title="New tab (Alt+T)" aria-label="New tab">+</button>
     </div>
     <div class="nav-row">
       <button id="back-btn" class="nav-btn" type="button" title="Back" aria-label="Back">&#8592;</button>
@@ -573,6 +668,7 @@ function renderWorkspacePage({
         <button id="menu-btn" class="nav-btn" type="button" title="Menu" aria-label="Menu" aria-haspopup="menu" aria-expanded="false">&#8942;</button>
         <div id="menu-dropdown" class="menu-dropdown" role="menu" hidden>
           <button class="menu-item" type="button" role="menuitem" data-action="home">Return to home</button>
+          <button class="menu-item" type="button" role="menuitem" data-action="history">History</button>
           <button class="menu-item" type="button" role="menuitem" data-action="settings">Settings</button>
           <button class="menu-item" type="button" role="menuitem" data-action="news">News</button>
           <div class="menu-sep"></div>
@@ -580,6 +676,7 @@ function renderWorkspacePage({
         </div>
       </div>
     </div>
+    <div id="loading-bar" class="loading-bar" aria-hidden="true"></div>
   </header>
 
   <main id="viewport" class="viewport"></main>
@@ -591,6 +688,8 @@ function renderWorkspacePage({
     const PREFIX = "/proxy/";
     const SESSION_KEY = "veloWorkspaceTabs";
     const VISITED_KEY = "veloVisitedOrigins";
+    const HISTORY_KEY = "veloHistory";
+    const MAX_HISTORY = 200;
 
     const tabListEl = document.querySelector("#tab-list");
     const newTabBtn = document.querySelector("#new-tab-btn");
@@ -602,12 +701,15 @@ function renderWorkspacePage({
     const menuBtn = document.querySelector("#menu-btn");
     const menuDropdown = document.querySelector("#menu-dropdown");
     const viewportEl = document.querySelector("#viewport");
+    const loadingBarEl = document.querySelector("#loading-bar");
     const toastEl = document.querySelector("#toast");
 
     let state = {
       adblockEnabled: Boolean(INITIAL.adblockEnabled),
       cloakPreset: INITIAL.cloakPreset || "",
       blockedCount: Number(INITIAL.blockedCount || 0),
+      domainCount: Number(INITIAL.domainCount || 0),
+      blocklistSource: INITIAL.blocklistSource || "Built-in list",
     };
 
     let tabs = [];
@@ -661,6 +763,100 @@ function renderWorkspacePage({
         link.type = "image/svg+xml";
         link.href = preset.icon;
         document.head.appendChild(link);
+      }
+    }
+
+    function updateLoadingBar() {
+      const active = tabs.find((t) => t.id === activeTabId);
+      if (!active || !active.loading) {
+        loadingBarEl.style.opacity = "0";
+        loadingBarEl.style.width = active && active.progress === 100 ? "100%" : "0%";
+        return;
+      }
+      loadingBarEl.style.opacity = "1";
+      loadingBarEl.style.width = active.progress + "%";
+    }
+
+    function clearTabLoadingTimers(tab) {
+      if (tab.loadingTimer) {
+        clearInterval(tab.loadingTimer);
+        tab.loadingTimer = null;
+      }
+      if (tab.loadingTimeout) {
+        clearTimeout(tab.loadingTimeout);
+        tab.loadingTimeout = null;
+      }
+      if (tab.fadeTimeout) {
+        clearTimeout(tab.fadeTimeout);
+        tab.fadeTimeout = null;
+      }
+    }
+
+    function startLoading(tab) {
+      clearTabLoadingTimers(tab);
+      tab.loading = true;
+      tab.progress = 18;
+      if (tab.id === activeTabId) updateLoadingBar();
+
+      tab.loadingTimer = setInterval(() => {
+        if (!tab.loading) return;
+        const step = tab.progress < 55 ? 9 : (tab.progress < 82 ? 4 : 1.2);
+        tab.progress = Math.min(88, tab.progress + step);
+        if (tab.id === activeTabId) updateLoadingBar();
+      }, 220);
+
+      tab.loadingTimeout = setTimeout(() => {
+        finishLoading(tab);
+      }, 15000);
+    }
+
+    function finishLoading(tab) {
+      clearTabLoadingTimers(tab);
+      if (!tab.loading && tab.progress === 0) return;
+      tab.progress = 100;
+      if (tab.id === activeTabId) {
+        loadingBarEl.style.opacity = "1";
+        loadingBarEl.style.width = "100%";
+      }
+      tab.fadeTimeout = setTimeout(() => {
+        tab.loading = false;
+        tab.progress = 0;
+        if (tab.id === activeTabId) updateLoadingBar();
+      }, 220);
+    }
+
+    function loadHistory() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory(list) {
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, MAX_HISTORY)));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    function recordHistory(url, title) {
+      if (!url || (!url.startsWith("http://") && !url.startsWith("https://"))) return;
+      const cleanTitle = (title || "").trim() || url;
+      const list = loadHistory();
+      if (list.length > 0 && list[0].url === url) {
+        list[0].title = cleanTitle;
+        list[0].visitedAt = Date.now();
+      } else {
+        list.unshift({ url, title: cleanTitle, visitedAt: Date.now() });
+      }
+      saveHistory(list);
+
+      const historyTab = tabs.find((t) => t.kind === "history");
+      if (historyTab && historyTab.id === activeTabId) {
+        renderHistoryList(historyTab);
       }
     }
 
@@ -734,6 +930,7 @@ function renderWorkspacePage({
     function getBadgeText(tab) {
       if (tab.kind === "newtab") return "+";
       if (tab.kind === "home") return "H";
+      if (tab.kind === "history") return "Y";
       if (tab.kind === "settings") return "S";
       if (tab.kind === "news") return "N";
       try {
@@ -776,13 +973,15 @@ function renderWorkspacePage({
         t.panelEl.classList.toggle("active", isActive);
       }
       updateNavControls();
+      updateLoadingBar();
       saveSession();
 
       const active = tabs.find((t) => t.id === id);
       if (active && active.kind === "settings") {
         refreshStats(active);
-      }
-      if (active && active.kind === "newtab") {
+      } else if (active && active.kind === "history") {
+        renderHistoryList(active);
+      } else if (active && active.kind === "newtab") {
         const inp = active.panelEl.querySelector(".newtab-input");
         if (inp) setTimeout(() => inp.focus(), 0);
       }
@@ -792,6 +991,7 @@ function renderWorkspacePage({
       const idx = tabs.findIndex((t) => t.id === id);
       if (idx === -1) return;
       const [removed] = tabs.splice(idx, 1);
+      clearTabLoadingTimers(removed);
       removed.tabBtn.remove();
       removed.panelEl.remove();
 
@@ -824,6 +1024,9 @@ function renderWorkspacePage({
           tab.title = new URL(tab.url).hostname;
         }
         updateTabHeader(tab);
+        if (tab.url) {
+          recordHistory(tab.url, tab.title);
+        }
         if (tab.id === activeTabId) {
           updateNavControls();
         }
@@ -842,6 +1045,7 @@ function renderWorkspacePage({
         tab.title = destinationUrl;
       }
       recordVisitedOrigin(destinationUrl);
+      recordHistory(destinationUrl, tab.title);
 
       if (!tab.iframe) {
         tab.panelEl.innerHTML = "";
@@ -852,11 +1056,15 @@ function renderWorkspacePage({
           "allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"
         );
         iframe.setAttribute("referrerpolicy", "same-origin");
-        iframe.addEventListener("load", () => syncTabFromIframe(tab));
+        iframe.addEventListener("load", () => {
+          finishLoading(tab);
+          syncTabFromIframe(tab);
+        });
         tab.iframe = iframe;
         tab.panelEl.appendChild(iframe);
       }
 
+      startLoading(tab);
       tab.iframe.src = PREFIX + destinationUrl;
       updateTabHeader(tab);
       if (tab.id === activeTabId) {
@@ -995,15 +1203,128 @@ function renderWorkspacePage({
       checkServer();
     }
 
+    function formatHistoryTime(ts) {
+      try {
+        return new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      } catch {
+        return "";
+      }
+    }
+
+    function renderHistoryList(tab) {
+      const listEl = tab.panelEl.querySelector("#history-list");
+      const searchEl = tab.panelEl.querySelector("#history-search");
+      if (!listEl) return;
+
+      const filter = (searchEl ? searchEl.value : "").trim().toLowerCase();
+      const items = loadHistory();
+      const filtered = filter
+        ? items.filter((item) =>
+            (item.title || "").toLowerCase().includes(filter) ||
+            (item.url || "").toLowerCase().includes(filter)
+          )
+        : items;
+
+      listEl.innerHTML = "";
+      if (filtered.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty-note";
+        empty.textContent = filter ? "No matching history entries." : "No browsing history yet.";
+        listEl.appendChild(empty);
+        return;
+      }
+
+      for (const item of filtered) {
+        const row = document.createElement("div");
+        row.className = "history-row";
+
+        const openBtn = document.createElement("button");
+        openBtn.className = "history-open";
+        openBtn.type = "button";
+
+        const titleEl = document.createElement("span");
+        titleEl.className = "history-title";
+        titleEl.textContent = item.title || item.url;
+
+        const urlEl = document.createElement("span");
+        urlEl.className = "history-url";
+        urlEl.textContent = item.url;
+
+        openBtn.appendChild(titleEl);
+        openBtn.appendChild(urlEl);
+        openBtn.addEventListener("click", () => {
+          createTab("proxy", item.url);
+        });
+
+        const timeEl = document.createElement("span");
+        timeEl.className = "history-time";
+        timeEl.textContent = formatHistoryTime(item.visitedAt);
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "history-del";
+        delBtn.type = "button";
+        delBtn.title = "Remove entry";
+        delBtn.setAttribute("aria-label", "Remove entry");
+        delBtn.textContent = "\u00d7";
+        delBtn.addEventListener("click", () => {
+          const next = loadHistory().filter((x) => !(x.url === item.url && x.visitedAt === item.visitedAt));
+          saveHistory(next);
+          renderHistoryList(tab);
+        });
+
+        row.appendChild(openBtn);
+        row.appendChild(timeEl);
+        row.appendChild(delBtn);
+        listEl.appendChild(row);
+      }
+    }
+
+    function renderHistoryPanel(tab) {
+      const wrap = document.createElement("div");
+      wrap.className = "internal-page";
+      wrap.innerHTML =
+        '<div class="card">' +
+          '<p class="eyebrow">VELO History</p>' +
+          '<h1>Browsing History</h1>' +
+          '<p class="lead">Stored locally inside VELO only (never written to Chrome OS history).</p>' +
+          '<div class="history-toolbar">' +
+            '<input id="history-search" class="field-input" type="search" placeholder="Filter history by title or URL...">' +
+            '<button id="history-clear-btn" class="btn btn-danger" type="button">Clear History</button>' +
+          '</div>' +
+          '<div id="history-list" class="history-list"></div>' +
+        '</div>';
+
+      const searchEl = wrap.querySelector("#history-search");
+      const clearBtn = wrap.querySelector("#history-clear-btn");
+
+      searchEl.addEventListener("input", () => renderHistoryList(tab));
+      clearBtn.addEventListener("click", () => {
+        try { localStorage.removeItem(HISTORY_KEY); } catch {}
+        renderHistoryList(tab);
+        showToast("History cleared");
+      });
+
+      tab.panelEl.innerHTML = "";
+      tab.panelEl.appendChild(wrap);
+      renderHistoryList(tab);
+    }
+
     async function refreshStats(tab) {
       try {
         const res = await fetch("/_velo/stats", { cache: "no-store" });
         if (!res.ok) return;
         const data = await res.json();
         state.blockedCount = Number(data.blockedCount || 0);
+        state.domainCount = Number(data.domainCount || 0);
+        state.blocklistSource = data.blocklistSource || state.blocklistSource;
+
         const countEl = tab.panelEl.querySelector("#settings-blocked-count");
         if (countEl) {
           countEl.textContent = state.blockedCount + " this session";
+        }
+        const rulesEl = tab.panelEl.querySelector("#settings-adblock-rules");
+        if (rulesEl) {
+          rulesEl.textContent = state.domainCount + " domains (" + state.blocklistSource + ")";
         }
       } catch {
         // Ignore transient fetch errors
@@ -1022,7 +1343,7 @@ function renderWorkspacePage({
             '<label class="toggle-row">' +
               '<span class="toggle-text">' +
                 '<span class="toggle-title">Ad &amp; tracker blocker</span>' +
-                '<span class="toggle-sub">Blocks common ad networks and analytics scripts</span>' +
+                '<span class="toggle-sub">Blocks ad networks, trackers, and analytics scripts</span>' +
               '</span>' +
               '<span class="switch"><input id="set-adblock" type="checkbox" role="switch"><span class="slider"></span></span>' +
             '</label>' +
@@ -1045,7 +1366,7 @@ function renderWorkspacePage({
           '<div class="stats-grid">' +
             '<div class="stat-box"><span class="stat-label">Proxy Server</span><span class="stat-value">' + window.location.origin + '</span></div>' +
             '<div class="stat-box"><span class="stat-label">Ads Blocked</span><span id="settings-blocked-count" class="stat-value">' + state.blockedCount + ' this session</span></div>' +
-            '<div class="stat-box"><span class="stat-label">Environment</span><span class="stat-value">' + INITIAL.environmentMode + '</span></div>' +
+            '<div class="stat-box"><span class="stat-label">Blocklist</span><span id="settings-adblock-rules" class="stat-value">' + state.domainCount + ' domains (' + state.blocklistSource + ')</span></div>' +
             '<div class="stat-box"><span class="stat-label">Protection</span><span class="stat-value">' + INITIAL.authMode + '</span></div>' +
           '</div>' +
           '<div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap">' +
@@ -1104,16 +1425,16 @@ function renderWorkspacePage({
           '<p class="lead">Recent features and proxy notes.</p>' +
           '<div class="news-list">' +
             '<article class="news-item">' +
-              '<div class="news-top"><h3>Multi-Page Browser Workspace</h3><span class="news-tag">New</span></div>' +
+              '<div class="news-top"><h3>Upgraded Adblocker, History &amp; Loading Bar</h3><span class="news-tag">New</span></div>' +
+              '<p>Expanded the adblocker to ~3,500+ domains using Peter Lowe&apos;s tracker list, added a live page loading bar, and added local-only VELO History inside the 3-dot menu.</p>' +
+            '</article>' +
+            '<article class="news-item">' +
+              '<div class="news-top"><h3>Multi-Page Browser Workspace</h3><span class="news-tag">Feature</span></div>' +
               '<p>Open, switch, and close multiple pages from the top tab bar. External links and popups open in new VELO tabs while Chrome OS only sees one disguised tab.</p>' +
             '</article>' +
             '<article class="news-item">' +
               '<div class="news-top"><h3>DuckDuckGo Disambiguation Fix</h3><span class="news-tag">Fix</span></div>' +
               '<p>Fixed blank search results on queries containing parentheses (like Scratch) by preserving trailing query parameters through cookie redirects.</p>' +
-            '</article>' +
-            '<article class="news-item">' +
-              '<div class="news-top"><h3>Tab Disguise &amp; Ad Blocker</h3><span class="news-tag">Feature</span></div>' +
-              '<p>Toggle Classroom, Google Drive, or Canvas tab disguises and ad/tracker blocking live from the 3-dot menu Settings tab.</p>' +
             '</article>' +
           '</div>' +
         '</div>';
@@ -1123,7 +1444,7 @@ function renderWorkspacePage({
     }
 
     function createTab(kind, url) {
-      if (kind === "home" || kind === "settings" || kind === "news") {
+      if (kind === "home" || kind === "history" || kind === "settings" || kind === "news") {
         const existing = tabs.find((t) => t.kind === kind);
         if (existing) {
           switchTab(existing.id);
@@ -1136,6 +1457,7 @@ function renderWorkspacePage({
       const titles = {
         newtab: "New Tab",
         home: "Home",
+        history: "History",
         settings: "Settings",
         news: "News",
         proxy: "Loading...",
@@ -1174,6 +1496,11 @@ function renderWorkspacePage({
         kind,
         url: url || "",
         title: titles[kind] || "Tab",
+        loading: false,
+        progress: 0,
+        loadingTimer: null,
+        loadingTimeout: null,
+        fadeTimeout: null,
         tabBtn,
         badgeEl,
         titleEl,
@@ -1191,6 +1518,9 @@ function renderWorkspacePage({
       } else if (kind === "home") {
         updateTabHeader(tab);
         renderHomePanel(tab);
+      } else if (kind === "history") {
+        updateTabHeader(tab);
+        renderHistoryPanel(tab);
       } else if (kind === "settings") {
         updateTabHeader(tab);
         renderSettingsPanel(tab);
@@ -1264,6 +1594,7 @@ function renderWorkspacePage({
 
       while (tabs.length) {
         const t = tabs.pop();
+        clearTabLoadingTimers(t);
         t.tabBtn.remove();
         t.panelEl.remove();
       }
@@ -1277,14 +1608,20 @@ function renderWorkspacePage({
     backBtn.addEventListener("click", () => {
       const active = tabs.find((t) => t.id === activeTabId);
       if (active && active.iframe) {
-        try { active.iframe.contentWindow.history.back(); } catch {}
+        try {
+          startLoading(active);
+          active.iframe.contentWindow.history.back();
+        } catch {}
       }
     });
 
     forwardBtn.addEventListener("click", () => {
       const active = tabs.find((t) => t.id === activeTabId);
       if (active && active.iframe) {
-        try { active.iframe.contentWindow.history.forward(); } catch {}
+        try {
+          startLoading(active);
+          active.iframe.contentWindow.history.forward();
+        } catch {}
       }
     });
 
@@ -1292,6 +1629,7 @@ function renderWorkspacePage({
       const active = tabs.find((t) => t.id === activeTabId);
       if (!active) return;
       if (active.iframe) {
+        startLoading(active);
         try {
           active.iframe.contentWindow.location.reload();
         } catch {
@@ -1299,6 +1637,8 @@ function renderWorkspacePage({
         }
       } else if (active.kind === "home") {
         renderHomePanel(active);
+      } else if (active.kind === "history") {
+        renderHistoryPanel(active);
       } else if (active.kind === "settings") {
         renderSettingsPanel(active);
       }
@@ -1309,6 +1649,7 @@ function renderWorkspacePage({
       const raw = omniboxInput.value.trim();
       if (!raw) return;
       if (raw === "velo://home") { createTab("home"); return; }
+      if (raw === "velo://history") { createTab("history"); return; }
       if (raw === "velo://settings") { createTab("settings"); return; }
       if (raw === "velo://news") { createTab("news"); return; }
       const dest = resolveInputToUrl(raw);
@@ -1330,6 +1671,7 @@ function renderWorkspacePage({
       const action = btn.dataset.action;
       closeMenu();
       if (action === "home") createTab("home");
+      else if (action === "history") createTab("history");
       else if (action === "settings") createTab("settings");
       else if (action === "news") createTab("news");
       else if (action === "clear-data") clearAllData();
@@ -1338,6 +1680,25 @@ function renderWorkspacePage({
     document.addEventListener("click", (e) => {
       if (!menuDropdown.hidden && !e.target.closest(".menu-wrap")) {
         closeMenu();
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey) return;
+      const key = e.key.toLowerCase();
+      if (key === "t") {
+        e.preventDefault();
+        createTab("newtab");
+      } else if (key === "w" && activeTabId) {
+        e.preventDefault();
+        closeTab(activeTabId);
+      } else if (key === "l") {
+        e.preventDefault();
+        omniboxInput.focus();
+        omniboxInput.select();
+      } else if (key === "h") {
+        e.preventDefault();
+        createTab("history");
       }
     });
 
@@ -1356,9 +1717,15 @@ function renderWorkspacePage({
         return;
       }
 
+      const owner = tabs.find((t) => t.iframe && t.iframe.contentWindow === event.source);
+      if (!owner) return;
+
+      if (event.data.type === "velo:loading") {
+        startLoading(owner);
+        return;
+      }
+
       if (event.data.type === "velo:nav") {
-        const owner = tabs.find((t) => t.iframe && t.iframe.contentWindow === event.source);
-        if (!owner) return;
         if (typeof event.data.url === "string" && event.data.url.startsWith(PREFIX)) {
           owner.url = event.data.url.slice(PREFIX.length);
           recordVisitedOrigin(owner.url);
@@ -1367,6 +1734,9 @@ function renderWorkspacePage({
           owner.title = event.data.title.trim();
         }
         updateTabHeader(owner);
+        if (owner.url) {
+          recordHistory(owner.url, owner.title);
+        }
         if (owner.id === activeTabId) {
           updateNavControls();
         }
@@ -1376,7 +1746,6 @@ function renderWorkspacePage({
 
     applyShellCloak();
 
-    // Restore session tabs or start with a single VELO New Tab
     let restored = false;
     try {
       const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
