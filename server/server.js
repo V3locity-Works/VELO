@@ -727,6 +727,7 @@ process.on("uncaughtException", (error) => {
 
 const server = app.listen(port, "0.0.0.0", () => {
   console.log(`VELO listening on port ${port}`);
+  initAdblockBlocklist();
 });
 
 server.on("upgrade", (req, socket, head) => {
