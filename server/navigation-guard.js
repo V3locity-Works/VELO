@@ -38,7 +38,7 @@ function createGuardScript(prefix) {
   return `<script>(() => {
   const prefix = ${JSON.stringify(prefix)};
   const presets = ${JSON.stringify(CLOAK_PRESETS)};
-  const inWorkspaceFrame = window.parent !== window;
+  const inWorkspaceFrame = typeof window !== "undefined" && Boolean(window.parent) && window.parent !== window;
 
   function getCookie(name) {
     const match = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
