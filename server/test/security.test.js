@@ -56,7 +56,19 @@ test("removes proxy credentials and client IP forwarding headers upstream", () =
     "x-original-forwarded-for": "192.0.2.1",
     accept: "text/html",
   };
+test("preserves upstream Bearer authorization tokens", () => {
+  const headers = {
+    authorization: "Bearer spotify-access-token",
+    "x-forwarded-for": "192.0.2.1",
+  };
 
+  stripClientIdentityHeaders(headers);
+
+  assert.deepEqual(headers, {
+    authorization: "Bearer spotify-access-token",
+  });
+});
+  
   stripClientIdentityHeaders(headers);
 
   assert.deepEqual(headers, { accept: "text/html" });
