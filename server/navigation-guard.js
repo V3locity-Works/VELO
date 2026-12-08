@@ -38,51 +38,53 @@ function createGuardScript(prefix) {
   return `<script>(() => {
   const prefix = ${JSON.stringify(prefix)};
   const presets = ${JSON.stringify(CLOAK_PRESETS)};
+  const inWorkspaceFrame = window.parent !== window;
 
   function getCookie(name) {
     const match = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
     return match ? decodeURIComponent(match[1]) : null;
   }
 
-  const cloakKey = getCookie("proxy_cloak");
-  const cloak = cloakKey && presets[cloakKey] ? presets[cloakKey] : null;
+  // Only cloak document.title/icon when top-level; inside VELO workspace, the outer shell cloaks Chrome's tab
+  if (!inWorkspaceFrame) {
+    const cloakKey = getCookie("proxy_cloak");
+    const cloak = cloakKey && presets[cloakKey] ? presets[cloakKey] : null;
 
-  if (cloak) {
-    function applyCloak() {
-      if (document.title !== cloak.title) {
-        document.title = cloak.title;
-      }
-
-      // Remove existing site favicons so Chrome doesn't prioritize them
-      const existingIcons = document.querySelectorAll('link[rel*="icon"]');
-      let isAlreadySet = false;
-      existingIcons.forEach((el) => {
-        if (el.getAttribute("href") === cloak.icon) {
-          isAlreadySet = true;
-        } else {
-          el.remove();
+    if (cloak) {
+      function applyCloak() {
+        if (document.title !== cloak.title) {
+          document.title = cloak.title;
         }
-      });
 
-      // Force Chrome to redraw the tab icon
-      if (!isAlreadySet && document.head) {
-        const link = document.createElement("link");
-        link.rel = "icon";
-        link.type = "image/svg+xml";
-        link.href = cloak.icon;
-        document.head.appendChild(link);
+        const existingIcons = document.querySelectorAll('link[rel*="icon"]');
+        let isAlreadySet = false;
+        existingIcons.forEach((el) => {
+          if (el.getAttribute("href") === cloak.icon) {
+            isAlreadySet = true;
+          } else {
+            el.remove();
+          }
+        });
+
+        if (!isAlreadySet && document.head) {
+          const link = document.createElement("link");
+          link.rel = "icon";
+          link.type = "image/svg+xml";
+          link.href = cloak.icon;
+          document.head.appendChild(link);
+        }
       }
+
+      applyCloak();
+      document.addEventListener("DOMContentLoaded", applyCloak);
+
+      const observer = new MutationObserver(() => applyCloak());
+      observer.observe(document.head || document.documentElement, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+      });
     }
-
-    applyCloak();
-    document.addEventListener("DOMContentLoaded", applyCloak);
-
-    const observer = new MutationObserver(() => applyCloak());
-    observer.observe(document.head || document.documentElement, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-    });
   }
 
   function currentTargetUrl() {
@@ -119,6 +121,16 @@ function createGuardScript(prefix) {
     const href = link.getAttribute("href");
     const proxied = proxyPath(href);
     if (proxied) link.setAttribute("href", proxied);
+
+    if (inWorkspaceFrame) {
+      const targetAttr = (link.getAttribute("target") || "").toLowerCase();
+      if (targetAttr === "_blank" && proxied && proxied.startsWith(prefix)) {
+        event.preventDefault();
+        window.parent.postMessage({ type: "velo:open-tab", url: proxied }, location.origin);
+      } else if (targetAttr === "_top" || targetAttr === "_parent") {
+        link.setAttribute("target", "_self");
+      }
+    }
   }, true);
 
   function rewriteFormAction(form, attribute) {
@@ -138,7 +150,57 @@ function createGuardScript(prefix) {
     if (submitter && submitter.getAttribute && submitter.getAttribute("formaction") !== null) {
       rewriteFormAction(submitter, "formaction");
     }
+
+    if (inWorkspaceFrame) {
+      const targetAttr = (form.getAttribute("target") || "").toLowerCase();
+      if (targetAttr === "_top" || targetAttr === "_parent") {
+        form.setAttribute("target", "_self");
+      }
+    }
   }, true);
+
+  if (inWorkspaceFrame) {
+    const origOpen = window.open;
+    window.open = function(url, target) {
+      const proxied = url ? proxyPath(url) : null;
+      if (proxied && proxied.startsWith(prefix) && (!target || target === "_blank" || target === "_top" || target === "_parent")) {
+        window.parent.postMessage({ type: "velo:open-tab", url: proxied }, location.origin);
+        return null;
+      }
+      return origOpen ? origOpen.apply(this, arguments) : null;
+    };
+
+    function notifyParent() {
+      try {
+        window.parent.postMessage({
+          type: "velo:nav",
+          url: location.pathname + location.search,
+          title: document.title,
+        }, location.origin);
+      } catch {}
+    }
+
+    for (const method of ["pushState", "replaceState"]) {
+      const orig = history[method];
+      history[method] = function() {
+        const ret = orig.apply(this, arguments);
+        setTimeout(notifyParent, 0);
+        return ret;
+      };
+    }
+
+    window.addEventListener("popstate", notifyParent);
+    window.addEventListener("hashchange", notifyParent);
+    document.addEventListener("DOMContentLoaded", notifyParent);
+    window.addEventListener("load", notifyParent);
+
+    const titleObserver = new MutationObserver(() => notifyParent());
+    titleObserver.observe(document.head || document.documentElement, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+  }
 })();</script>`;
 }
 
@@ -185,6 +247,7 @@ function createNavigationGuard(prefix = "/proxy/") {
 }
 
 module.exports = {
+  CLOAK_PRESETS,
   createNavigationGuard,
   toProxyPath,
 };
