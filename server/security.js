@@ -54,9 +54,14 @@ function isAllowedTarget(target) {
 function stripClientIdentityHeaders(headers) {
   for (const name of Object.keys(headers)) {
     const header = name.toLowerCase();
+    if (header === "authorization") {
+      if (/^Basic\s+/i.test(String(headers[name] || ""))) {
+        delete headers[name];
+      }
+      continue;
+    }
     if (
-      header === "authorization"
-      || header === "proxy-authorization"
+      header === "proxy-authorization"
       || header === "forwarded"
       || header === "via"
       || header.startsWith("x-forwarded-")
