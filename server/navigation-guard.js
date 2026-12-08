@@ -194,6 +194,11 @@ function getCookie(name) {
     window.addEventListener("hashchange", notifyParent);
     document.addEventListener("DOMContentLoaded", notifyParent);
     window.addEventListener("load", notifyParent);
+    window.addEventListener("beforeunload", () => {
+      try {
+        window.parent.postMessage({ type: "velo:loading" }, location.origin);
+      } catch {}
+    });
 
     const titleObserver = new MutationObserver(() => notifyParent());
     titleObserver.observe(document.head || document.documentElement, {
