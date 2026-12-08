@@ -373,7 +373,6 @@ const proxyConfig = {
         }
       },
     ],
-  ],
 };
 
 const unblocker = new Unblocker(proxyConfig);
