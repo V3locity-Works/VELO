@@ -673,6 +673,7 @@ function renderWorkspacePage({
           <button class="menu-item" type="button" role="menuitem" data-action="news">News</button>
           <div class="menu-sep"></div>
           <button class="menu-item danger" type="button" role="menuitem" data-action="clear-data">Clear data</button>
+          <button class="menu-item" type="button" role="menuitem" data-action="sleep" style="color:#ffd98a">Put server to sleep</button>
         </div>
       </div>
     </div>
@@ -1602,7 +1603,25 @@ function renderWorkspacePage({
       createTab("newtab");
       showToast("Browsing data cleared");
     }
+async function sleepServer() {
+      if (!confirm("Put the proxy server to sleep? This will stop your Codespace to save monthly hours.")) {
+        return;
+      }
+      closeMenu();
+      showToast("Putting server to sleep...");
+      try {
+        await fetch("/_velo/power/sleep", { method: "POST" });
+      } catch {}
 
+      document.body.innerHTML = 
+        '<div style="height:100vh;display:grid;place-items:center;background:#10131c;color:#f5f7ff;font-family:system-ui;text-align:center;padding:24px">' +
+          '<div style="max-width:480px;padding:36px;border:1px solid #ffffff1a;border-radius:24px;background:#171b28">' +
+            '<h1 style="margin:0 0 12px;font-size:2rem;letter-spacing:-0.03em">&#127769; Server is asleep</h1>' +
+            '<p style="color:#b7bfd3;line-height:1.6;margin:0 0 24px">Your Codespace has been safely stopped to save your monthly quota. You can close this tab.</p>' +
+            '<a href="' + INITIAL.launcherUrl + '" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#8299ff;color:#10131c;font-weight:700;text-decoration:none">Back to Launcher</a>' +
+          '</div>' +
+        '</div>';
+    }
     newTabBtn.addEventListener("click", () => createTab("newtab"));
 
     backBtn.addEventListener("click", () => {
@@ -1675,6 +1694,7 @@ function renderWorkspacePage({
       else if (action === "settings") createTab("settings");
       else if (action === "news") createTab("news");
       else if (action === "clear-data") clearAllData();
+      else if (action === "sleep") sleepServer();
     });
 
     document.addEventListener("click", (e) => {
