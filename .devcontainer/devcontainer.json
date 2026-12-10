@@ -2,6 +2,7 @@
   "name": "VELO temporary Codespace",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
   "postCreateCommand": "cd server && npm ci",
+  "postStartCommand": "bash -c 'pgrep -f \"node server.js\" > /dev/null || (nohup npm --prefix server start > /tmp/velo.log 2>&1 & disown)'",
   "forwardPorts": [3000],
   "portsAttributes": {
     "3000": {
