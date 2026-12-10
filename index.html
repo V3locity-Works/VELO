@@ -91,6 +91,46 @@
     .status-refresh:hover { border-color: #8299ff; background: #202638; color: #fff; }
     .status-refresh[hidden] { display: none; }
 
+    .wake-banner {
+      margin-top: 16px;
+      padding: 14px 18px;
+      border-radius: 14px;
+      border: 1px solid #7c5e24;
+      background: #21190c;
+      color: #ffd98a;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+    .wake-banner[hidden] { display: none; }
+    .wake-banner.ready {
+      border-color: #2f7a4d;
+      background: #0e2417;
+      color: #9cf2be;
+    }
+
+    .pulse-dot {
+      width: 10px;
+      height: 10px;
+      flex: 0 0 10px;
+      border-radius: 50%;
+      background: #fbbf24;
+      box-shadow: 0 0 10px #fbbf24;
+      animation: pulse 1.4s infinite;
+    }
+    .wake-banner.ready .pulse-dot {
+      background: #4ade80;
+      box-shadow: 0 0 10px #4ade80;
+      animation: none;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
     form { display: flex; gap: 10px; }
 
     input {
@@ -106,18 +146,39 @@
     }
     input:focus { border-color: #91a7ff; box-shadow: 0 0 0 3px #7891ff2e; }
 
-    button[type="submit"] {
+    button {
       padding: 0 22px;
       border: 0;
       border-radius: 12px;
-      background: #8299ff;
-      color: #10131c;
       font: inherit;
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
+      transition: background 0.15s ease;
+    }
+
+    button[type="submit"] {
+      background: #8299ff;
+      color: #10131c;
     }
     button[type="submit"]:hover { background: #a4b4ff; }
+
+    .btn-wake {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 16px;
+      background: #2b2315;
+      border: 1px solid #7c5e24;
+      color: #ffd98a;
+    }
+    .btn-wake:hover {
+      background: #3d311d;
+      border-color: #fbbf24;
+      color: #fff;
+    }
+    .btn-wake[hidden] { display: none; }
+
     button:focus-visible, .status-badge:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
     #message { min-height: 1.5em; margin: 12px 2px 0; color: #ffb7b7; font-size: 0.9rem; }
@@ -125,7 +186,7 @@
 
     @media (max-width: 480px) {
       form { flex-direction: column; }
-      button[type="submit"] { min-height: 50px; }
+      button { min-height: 50px; }
     }
   </style>
 </head>
@@ -133,7 +194,8 @@
   <main>
     <p class="eyebrow">VELO</p>
     <h1>Private browser</h1>
-    <p class="intro">Connect your proxy server to launch VELO's multi-tab browser. Ad blocking, Tab Disguise, and data controls live inside the top-right <strong>&#8942;</strong> menu once launched.</p>
+    <p class="intro">Connect your proxy server to launch VELO's multi-tab browser. Ad blocking, Tab Disguise, and sleep controls live inside the top-right <strong>&#8942;</strong> menu.</p>
+    
     <form id="launch-form" class="proxy-setting">
       <div class="proxy-header">
         <label for="proxy-origin">Your proxy server</label>
@@ -147,15 +209,27 @@
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <input id="proxy-origin" type="url" placeholder="https://proxy.example.com" autocomplete="url" required autofocus>
-        <button type="submit">Launch Proxy</button>
+        <button id="wake-btn" class="btn-wake" type="button" title="Wake up this Codespace in a new tab" hidden>&#9889; Wake Server</button>
+        <button id="launch-btn" type="submit">Launch Proxy</button>
       </div>
     </form>
+
+    <div id="wake-banner" class="wake-banner" hidden>
+      <span class="pulse-dot" aria-hidden="true"></span>
+      <span id="wake-banner-text">Opened Codespace in background. Please do not close that tab until connected...</span>
+    </div>
+
     <p id="message" role="status" aria-live="polite"></p>
     <p class="hint">The proxy server fetches websites on your behalf, so sites see its IP address. Use only a server you control and trust.</p>
   </main>
+
   <script>
     const form = document.querySelector("#launch-form");
     const proxyInput = document.querySelector("#proxy-origin");
+    const launchBtn = document.querySelector("#launch-btn");
+    const wakeBtn = document.querySelector("#wake-btn");
+    const wakeBanner = document.querySelector("#wake-banner");
+    const wakeBannerText = document.querySelector("#wake-banner-text");
     const message = document.querySelector("#message");
     const statusBadge = document.querySelector("#status-badge");
     const statusText = document.querySelector("#status-text");
@@ -163,6 +237,8 @@
 
     let healthController = null;
     let healthTimer = null;
+    let wakePollInterval = null;
+    let isWaking = false;
 
     proxyInput.value = localStorage.getItem("proxyOrigin") ?? "";
 
@@ -182,11 +258,23 @@
       }
     }
 
+    function getCodespaceUrl(proxyOrigin) {
+      try {
+        const host = new URL(proxyOrigin).hostname;
+        const match = host.match(/^([a-z0-9-]+)-\d+\.app\.github\.dev$/i);
+        if (match) {
+          return `https://${match[1]}.github.dev`;
+        }
+      } catch {}
+      return "https://github.com/codespaces";
+    }
+
     function setStatus(state, text, linkHref = null) {
       if (!state) {
         statusBadge.hidden = true;
         statusRefresh.hidden = true;
         statusBadge.removeAttribute("href");
+        wakeBtn.hidden = true;
         return;
       }
 
@@ -199,6 +287,21 @@
         statusBadge.href = linkHref;
       } else {
         statusBadge.removeAttribute("href");
+      }
+
+      const proxyOrigin = getProxyOrigin(proxyInput.value);
+      const isCodespaces = proxyOrigin && new URL(proxyOrigin).hostname.endsWith(".app.github.dev");
+      
+      if (state === "online") {
+        wakeBtn.hidden = true;
+        if (isWaking) {
+          isWaking = false;
+          clearInterval(wakePollInterval);
+          wakeBanner.classList.add("ready");
+          wakeBannerText.textContent = "✓ Server is online! Click 'Launch Proxy' to start browsing.";
+        }
+      } else if (state === "offline" || state === "private") {
+        wakeBtn.hidden = !isCodespaces;
       }
     }
 
@@ -220,10 +323,10 @@
         return;
       }
 
-      setStatus("checking", "Checking...");
+      if (!isWaking) setStatus("checking", "Checking...");
       const controller = new AbortController();
       healthController = controller;
-      const timeoutId = setTimeout(() => controller.abort("timeout"), 5000);
+      const timeoutId = setTimeout(() => controller.abort("timeout"), 4000);
 
       try {
         const response = await fetch(`${proxyOrigin}/healthz`, {
@@ -239,7 +342,7 @@
         } else {
           setStatus("offline", `Offline (${response.status})`);
         }
-      } catch {
+      } catch (error) {
         if (controller.signal.aborted && controller.signal.reason === "superseded") return;
         if (controller.signal.aborted) {
           setStatus("offline", "Timed out");
@@ -262,6 +365,23 @@
       clearTimeout(healthTimer);
       healthTimer = setTimeout(checkHealth, delayMs);
     }
+
+    wakeBtn.addEventListener("click", () => {
+      const proxyOrigin = getProxyOrigin(proxyInput.value);
+      if (!proxyOrigin) return;
+
+      const codespaceUrl = getCodespaceUrl(proxyOrigin);
+      window.open(codespaceUrl, "_blank");
+
+      isWaking = true;
+      wakeBanner.hidden = false;
+      wakeBanner.classList.remove("ready");
+      wakeBannerText.textContent = "Opened Codespace in a new tab. Please do not close that tab until connected...";
+      
+      clearInterval(wakePollInterval);
+      checkHealth();
+      wakePollInterval = setInterval(checkHealth, 2500);
+    });
 
     proxyInput.addEventListener("input", () => scheduleHealthCheck(450));
     proxyInput.addEventListener("change", () => {
