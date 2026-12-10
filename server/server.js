@@ -564,6 +564,22 @@ app.get("/_velo/app", (req, res) => {
 
     res.json({ cleared: true });
   });
+app.post("/_velo/power/sleep", (req, res) => {
+    res.json({ ok: true, status: "sleeping" });
+    setTimeout(() => {
+      if (process.env.CODESPACES === "true" && process.env.CODESPACE_NAME) {
+        const { exec } = require("node:child_process");
+        exec(`gh codespace stop -c "${process.env.CODESPACE_NAME}"`, (err) => {
+          if (err) {
+            console.error("gh codespace stop failed, exiting process:", err.message);
+            process.exit(0);
+          }
+        });
+      } else {
+        process.exit(0);
+      }
+    }, 600);
+  });
 app.get("/", (req, res) => {
   if (req.originalUrl !== "/" && tryRecoverEscapedNavigation(req, res)) {
     return;
