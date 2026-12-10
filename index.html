@@ -298,12 +298,12 @@
           isWaking = false;
           clearInterval(wakePollInterval);
           wakeBanner.classList.add("ready");
-          wakeBannerText.textContent = "✓ Server is online! Click 'Launch Proxy' to start browsing.";
+          wakeBannerText.textContent = "✓ Server is online! Launching VELO...";
+          setTimeout(() => {
+            window.location.assign(`${proxyOrigin}/_velo/app`);
+          }, 500);
         }
-      } else if (state === "offline" || state === "private") {
-        wakeBtn.hidden = !isCodespaces;
       }
-    }
 
     async function checkHealth() {
       if (healthController) {
@@ -408,7 +408,20 @@
 
       message.textContent = "";
       localStorage.setItem("proxyOrigin", proxyOrigin);
-      window.location.assign(`${proxyOrigin}/_velo/app`);
+
+      // If server is already online, jump straight in
+      if (statusBadge.dataset.state === "online") {
+        window.location.assign(`${proxyOrigin}/_velo/app`);
+        return;
+      }
+
+      // If it's offline or asleep, wake it up and auto-open as soon as it's green
+      const isCodespaces = new URL(proxyOrigin).hostname.endsWith(".app.github.dev");
+      if (isCodespaces) {
+        wakeBtn.click();
+      } else {
+        window.location.assign(`${proxyOrigin}/_velo/app`);
+      }
     });
 
     checkHealth();
